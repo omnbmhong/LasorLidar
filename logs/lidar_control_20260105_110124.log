@@ -1,0 +1,35 @@
+2026-01-05 11:01:24 [INFO] 日志系统已启动，日志文件: logs\lidar_control_20260105_110124.log
+2026-01-05 11:01:24 [INFO] 日志系统已启动，日志文件: logs\lidar_control_20260105_110124.log
+2026-01-05 11:01:28 [INFO] [API] 连接雷达: 192.168.1.135:8000
+2026-01-05 11:01:28 [INFO] 🔌 正在连接雷达: 192.168.1.135
+2026-01-05 11:01:28 [INFO] 通过hostname检测到本地IP: 192.168.1.48
+2026-01-05 11:01:28 [INFO] 检测到PC IP地址: 192.168.1.48
+2026-01-05 11:01:28 [INFO] 发现现有配置文件，host_ip=192.168.1.48
+2026-01-05 11:01:28 [INFO] ✅ 保留现有host_ip: 192.168.1.48
+2026-01-05 11:01:28 [INFO] 配置文件已生成: lidar_data\mid360_config.json
+2026-01-05 11:01:28 [INFO] ✅ SDK初始化成功
+2026-01-05 11:01:28 [INFO] ✅ 已设置点云数据回调
+2026-01-05 11:01:28 [INFO] [SDK_WRAPPER] 设置设备信息变化回调函数: callback=<bound method RealLidarController._on_lidar_info_change of <master.RealLidarController object at 0x000002451962BE00>>
+2026-01-05 11:01:28 [INFO] [SDK_WRAPPER] C回调函数已创建: <CFunctionType object at 0x00000245197EA8F0>
+2026-01-05 11:01:28 [INFO] [SDK_WRAPPER] ✅ 设备信息变化回调函数已设置到SDK
+2026-01-05 11:01:28 [INFO] ✅ 已设置设备信息变化回调，等待设备检测...
+2026-01-05 11:01:29 [INFO] ✅ 雷达连接成功: 192.168.1.135
+2026-01-05 11:01:29 [INFO] [START_SAMPLING] SDK未启动，正在启动...
+2026-01-05 11:01:29 [INFO] [START_SAMPLING] ✅ SDK已启动
+2026-01-05 11:01:29 [INFO] ✅ 采样标志已设置，等待设备信息变化回调设置工作模式...
+2026-01-05 11:01:29 [INFO] [AUTO_START] 设备句柄尚未获取，等待设备信息变化回调...
+2026-01-05 11:01:29 [INFO] [AUTO_START] SDK会在后台检测设备，检测到后会触发回调并自动设置工作模式
+2026-01-05 11:01:29 [INFO] [API] ✅ 雷达连接成功，采样已启动
+2026-01-05 11:01:29 [INFO] ================================================================================
+2026-01-05 11:01:29 [INFO] [DEVICE_INFO] ========== 设备信息变化回调被触发 ==========
+2026-01-05 11:01:29 [INFO] [DEVICE_INFO] 检测到雷达设备: handle=2265032896, SN=47MDLC20020035, IP=192.168.1.135
+2026-01-05 11:01:29 [INFO] ================================================================================
+2026-01-05 11:01:29 [INFO] [DEVICE_INFO] ✅ 设备句柄已保存: 2265032896
+2026-01-05 11:01:29 [INFO] [DEVICE_INFO] 采样标志已设置，按照官方示例代码，设置工作模式为Normal...
+2026-01-05 11:01:29 [INFO] [SDK_WRAPPER] 调用SetLivoxLidarWorkMode: handle=2265032896 (0x8701A8C0), work_mode=1
+2026-01-05 11:01:29 [INFO] [SDK_WRAPPER] SetLivoxLidarWorkMode返回: 0 (kStatusSuccess=0)
+2026-01-05 11:01:29 [INFO] [SDK_WRAPPER] ✅ 发送工作模式设置命令成功，handle: 2265032896
+2026-01-05 11:01:29 [INFO] [DEVICE_INFO] ✅ 工作模式设置命令已发送，点云数据应该很快开始接收
+2026-01-05 11:01:29 [INFO] [SDK_WRAPPER] 调用EnableLivoxLidarPointSend: handle=2265032896 (0x8701A8C0)
+2026-01-05 11:01:29 [INFO] [SDK_WRAPPER] EnableLivoxLidarPointSend返回: 0 (kStatusSuccess=0)
+2026-01-05 11:01:29 [INFO] [SDK_WRAPPER] ✅ 发送启用点云数据命令成功，handle: 2265032896
