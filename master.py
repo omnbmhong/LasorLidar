@@ -10,8 +10,10 @@ import json
 import socket
 import threading
 import time
+import ctypes
+from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Optional, List
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -44,6 +46,7 @@ class LidarController:
         self.sampling_start_time = None  # 采样开始时间
         self.auto_stop_timer = None  # 30秒自动停止定时器
         self.max_sampling_duration = 30  # 最大采样时长（秒）
+        self.raw_packet_data: List[bytes] = []  # 存储原始数据包
     
     def _get_local_ip(self, target_ip: str) -> Optional[str]:
         """获取与目标IP在同一网段的本地IP地址"""
@@ -221,17 +224,17 @@ class LidarController:
             traceback.print_exc()
             return False
     
-    def stop_sampling(self) -> bool:
+    def stop_sampling(self) -> tuple[bool, dict]:
         """
         停止采样 - 由前端按钮控制
         
         Returns:
-            True if successful, False otherwise
+            (success: bool, save_result: dict)
         """
         try:
             if not self.sampling:
                 print("[WARNING] 采样未在进行中")
-                return True
+                return True, {"success": False, "message": "采样未在进行中", "packet_count": 0}
             
             print("[STOP_SAMPLING] 停止采样...")
             
@@ -240,16 +243,83 @@ class LidarController:
             
             # 设置sampling为False，停止接收数据
             self.sampling = False
+            
+            # 保存收集的原始数据
+            save_result = self._save_raw_data_to_file()
+            
+            # 重置采样时间
             self.sampling_start_time = None
             
             print(f"[OK] 采样已停止，共接收 {self.packet_count} 个数据包")
-            return True
+            return True, save_result
             
         except Exception as e:
             print(f"[ERROR] 停止采样失败: {e}")
             import traceback
             traceback.print_exc()
-            return False
+            return False, {"success": False, "message": f"停止采样失败: {str(e)}", "packet_count": 0}
+    
+    def _save_raw_data_to_file(self) -> dict:
+        """
+        保存原始数据包到文件
+        
+        Returns:
+            {"success": bool, "message": str, "filepath": str, "packet_count": int}
+        """
+        try:
+            if not self.raw_packet_data:
+                print("[WARNING] 没有原始数据需要保存")
+                return {
+                    "success": False,
+                    "message": "没有数据需要保存",
+                    "filepath": None,
+                    "packet_count": 0
+                }
+            
+            # 确保数据目录存在
+            CONFIG_DIR.mkdir(exist_ok=True)
+            
+            # 生成文件名
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            filename = f"lidar_raw_data_{timestamp}.bin"
+            filepath = CONFIG_DIR / filename
+            
+            # 保存原始数据包
+            packet_count = len(self.raw_packet_data)
+            total_bytes = sum(len(p) for p in self.raw_packet_data)
+            
+            with open(filepath, 'wb') as f:
+                # 写入文件头：数据包数量（4字节）
+                f.write(packet_count.to_bytes(4, byteorder='little'))
+                # 写入每个数据包：先写入长度（4字节），再写入数据
+                for packet_bytes in self.raw_packet_data:
+                    packet_len = len(packet_bytes)
+                    f.write(packet_len.to_bytes(4, byteorder='little'))
+                    f.write(packet_bytes)
+            
+            print(f"[SAVE] 原始数据已保存到: {filepath} (共 {packet_count} 个数据包, {total_bytes} 字节)")
+            
+            # 清空已保存的数据
+            self.raw_packet_data.clear()
+            
+            return {
+                "success": True,
+                "message": f"数据保存成功，共 {packet_count} 个数据包",
+                "filepath": str(filepath),
+                "packet_count": packet_count,
+                "total_bytes": total_bytes
+            }
+            
+        except Exception as e:
+            print(f"[ERROR] 保存原始数据失败: {e}")
+            import traceback
+            traceback.print_exc()
+            return {
+                "success": False,
+                "message": f"保存失败: {str(e)}",
+                "filepath": None,
+                "packet_count": 0
+            }
     
     def _start_auto_stop_timer(self):
         """启动30秒自动停止保护定时器"""
@@ -285,9 +355,15 @@ class LidarController:
             
             print("[DISCONNECT] 正在断开雷达连接...")
             
-            # 如果正在采样，先停止采样
+            # 如果正在采样，先停止采样（会自动保存数据）
+            save_result = None
             if self.sampling:
                 self.stop_sampling()
+                # stop_sampling内部已调用保存，这里不需要再次保存
+            
+            # 如果还有未保存的数据（可能stop_sampling失败），尝试保存
+            if self.raw_packet_data:
+                save_result = self._save_raw_data_to_file()
             
             # 反初始化SDK - 严格按照官方示例
             self.sdk.uninit()
@@ -348,7 +424,7 @@ class LidarController:
         """
         点云数据回调 - 严格按照官方示例
         
-        只在sampling=True时处理数据
+        只在sampling=True时处理数据，收集原始数据包
         """
         try:
             if packet is None:
@@ -360,12 +436,21 @@ class LidarController:
             
             self.packet_count += 1
             
+            # 收集原始数据包（不做任何解析）
+            try:
+                # 获取数据包的原始字节
+                packet_size = packet.length + 36  # length字段 + 36字节头部
+                packet_bytes = ctypes.string_at(ctypes.addressof(packet), packet_size)
+                self.raw_packet_data.append(packet_bytes)
+            except Exception as e:
+                print(f"[WARNING] 收集原始数据包失败: {e}")
+            
             # 严格按照官方示例：只打印基本信息
             if self.packet_count % 100 == 0:
                 elapsed = time.time() - self.sampling_start_time if self.sampling_start_time else 0
                 print(f"[POINT_CLOUD] 数据包#{self.packet_count}: handle={handle}, dot_num={packet.dot_num}, "
                       f"data_type={packet.data_type}, length={packet.length}, frame_cnt={packet.frame_cnt}, "
-                      f"已采样{elapsed:.1f}秒")
+                      f"已采样{elapsed:.1f}秒, 已收集{len(self.raw_packet_data)}个原始数据包")
             
         except Exception as e:
             print(f"[ERROR] 点云数据回调失败: {e}")
@@ -448,12 +533,13 @@ async def start_sampling():
 async def stop_sampling():
     """停止采样（由前端按钮控制）"""
     try:
-        result = lidar_controller.stop_sampling()
+        result, save_result = lidar_controller.stop_sampling()
         if result:
             return {
                 "success": True,
                 "message": "采样已停止",
-                "status": lidar_controller.get_status()
+                "status": lidar_controller.get_status(),
+                "save_result": save_result
             }
         else:
             raise HTTPException(status_code=500, detail="停止采样失败")
@@ -464,12 +550,13 @@ async def stop_sampling():
 async def disconnect_lidar():
     """断开雷达连接"""
     try:
-        result = lidar_controller.disconnect()
+        result, save_result = lidar_controller.disconnect()
         if result:
             return {
                 "success": True,
                 "message": "雷达断开成功",
-                "status": lidar_controller.get_status()
+                "status": lidar_controller.get_status(),
+                "save_result": save_result
             }
         else:
             raise HTTPException(status_code=500, detail="断开雷达失败")
